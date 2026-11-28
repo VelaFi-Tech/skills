@@ -64,7 +64,8 @@ Run every pattern group in `references/risky-patterns.md` and inspect each hit i
 6. Retries on create calls without a `clientId` lookup; no handling of outcome-unknown codes.
 7. Status handling that ignores `80`/`81` when polling, or `72` after `60`.
 8. No IP whitelist / egress IP note; no handling of `-1023`, `-2015`, `-2019`.
-9. Other: VelaFi called from browser/mobile code, branching on HTTP 401/429, floats for amounts, production URL hardcoded instead of configured, no token caching or no `-1022` refresh.
+9. Duplicate beneficiaries: `status` `3` `account already exists` handled by searching `GET /v2/payments` instead of using `sameAccountNumberId`; list reads that do not page through to `total`.
+10. Other: VelaFi called from browser/mobile code, branching on HTTP 401/429, floats for amounts, production URL hardcoded instead of configured, no token caching or no `-1022` refresh.
 
 ### 3. Walk the checklists
 
