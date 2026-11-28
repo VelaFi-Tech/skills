@@ -31,7 +31,7 @@ Use the flow skill's Workflow for the detail behind each step.
 6. Reconcile funding records (`type=DEPOSIT`) against stored webhooks.
 
 **Pay out from your balance** (`velafi-payouts-from-balance`)
-1. Save the beneficiary (`GET /v2/payments/templates`, `POST /v2/payments`) under the merchant that holds the balance; use it only at `status` `1`.
+1. Save the beneficiary (`GET /v2/payments/templates`, `POST /v2/payments`) under the merchant that holds the balance; use it only at `status` `1`. On `status` `3` with `account already exists`, use `sameAccountNumberId` (see Duplicate beneficiaries below).
 2. Check the balance, including the fee.
 3. Create the payout (`POST /v2/merchant/claimfunds`) with a stored, unique `clientId`.
 4. Track the result: `FUNDING_WEBHOOK` `WITHDRAW` `2` / `3` / `4`, or funding records by `txId` or `clientId`; release or reverse the amount on the developer's side.
@@ -50,7 +50,7 @@ Use the flow skill's Workflow for the detail behind each step.
 
 **Pay out funded with stablecoins (off-ramp)** (`velafi-offramp-payouts`)
 1. Fund the crypto wallet (or post-funded: fund orders in `32` before `orderExpireTimestamp`).
-2. Register the beneficiary and store `userPaymentId`; use it only at `status` `1`.
+2. Register the beneficiary and store `userPaymentId`; use it only at `status` `1`. On `status` `3` with `account already exists`, use `sameAccountNumberId` (see Duplicate beneficiaries below).
 3. Optional: lock the rate with a quote.
 4. Create the order (`POST /v2/order/crypto_to_fiat`) with `userPaymentId`, the beneficiary's `country` and `fiat`, and a unique `clientId`.
 5. Track to `60`; handle `70` and `72` (including `72` after `60`); flag orders stuck in `40` or `50`.
@@ -68,7 +68,7 @@ Use the flow skill's Workflow for the detail behind each step.
 **Global payments** (`velafi-global-payments`)
 1. Check the corridor (`GET /v2/base/fiat/symbols`) and use its `accuracy` for amounts.
 2. Get payment methods per side (`GET /v2/base/fiat/payments`).
-3. Register the recipient beneficiary on the off-ramp merchant; use it only at `status` `1`.
+3. Register the recipient beneficiary on the off-ramp merchant; use it only at `status` `1`. On `status` `3` with `account already exists`, use `sameAccountNumberId` (see Duplicate beneficiaries below).
 4. Optional: lock the rate (`GET /v2/user/fiat-quote`) right before the order.
 5. Create the order (`POST /v2/order/fiat_to_fiat`) with on-ramp and off-ramp merchants and a unique `clientId`.
 6. Show pay-in instructions while the order is in `41` (`GET /v2/order/detail` with `orderId`).
@@ -87,3 +87,13 @@ Use the flow skill's Workflow for the detail behind each step.
 8. Optional: internal transfers (`POST /v2/assets/internalTransfer`), reconciled from their history.
 9. Handle `CRYPTO_WITHDRAW_WEBHOOK` (`REFUNDED` like `FAILED`).
 10. Alert on withdrawals the developer did not initiate.
+
+## Duplicate beneficiaries
+
+Check this for every flow that saves beneficiaries. Integrations often pass the sandbox and fail in production here, because the problem only shows once the merchant has more than one page of beneficiaries.
+
+`POST /v2/payments` does not create a second record for an account number that is already saved under the same merchant and payment method. It returns `status` `3`, `failReason` `account already exists`, `id` `0`, and `sameAccountNumberId` = the existing beneficiary's ID. Trace that branch in the code:
+
+- **PASS**: the code reads `sameAccountNumberId` and uses it as the `userPaymentId` (and stores it next to its own record, so later payouts skip the add call).
+- **FAIL**: the code searches `GET /v2/payments` for the account number instead. The list returns 20 records per page by default, newest first, and has no account-number filter, so the search misses older beneficiaries once newer ones push them past the pages it reads. The payout then never starts. It is also a FAIL if the code treats every `status` `3` as a final rejection and stops, or creates a new record for the same account.
+- **FAIL**: any read of `GET /v2/payments` that is used to find a record reads only one page (fixed `currentPage`, no loop up to `total`).

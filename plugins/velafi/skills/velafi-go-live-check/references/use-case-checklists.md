@@ -22,6 +22,7 @@ https://docs.velafi.com/docs/use-cases/payouts-from-balance#go-live-checklist
 - [ ] On a timeout you look up the `clientId` before retrying, and you resend with the same `clientId`.
 - [ ] A failed payout is retried only with a new `clientId`, after the beneficiary details are checked.
 - [ ] Beneficiaries are saved under the same merchant and channel as the balance, and only `status` `1` beneficiaries are used.
+- [ ] When `POST /v2/payments` returns `status` `3` with `failReason` `account already exists`, the code uses `sameAccountNumberId` as the `userPaymentId`. It does not search `GET /v2/payments` for the account: that list is paged (20 per page by default) and sorted newest first, so an older beneficiary drops off the first pages as new ones are added.
 - [ ] The balance check includes the fee.
 - [ ] The `FUNDING_WEBHOOK` handler handles `WITHDRAW` with status `2`, `3` and `4`, and works when `failReason` is missing.
 - [ ] A scheduled job flags payouts still pending after your expected settlement time.
@@ -45,6 +46,7 @@ https://docs.velafi.com/docs/use-cases/payouts-funded-by-stablecoins#go-live-che
 
 - [ ] The wallet is funded before orders are created, or post-funded off-ramp is enabled and your system funds orders in `32` before `orderExpireTimestamp`.
 - [ ] Beneficiaries are registered once, stored by `userPaymentId`, and only used when `status` is `1`.
+- [ ] When `POST /v2/payments` returns `status` `3` with `failReason` `account already exists`, the code uses `sameAccountNumberId` as the `userPaymentId`. It does not search `GET /v2/payments` for the account: that list is paged (20 per page by default) and sorted newest first, so an older beneficiary drops off the first pages as new ones are added.
 - [ ] Every create request sends a unique `clientId`, and timeouts are resolved by looking up the `clientId` before retrying.
 - [ ] The `ORDER_WEBHOOK` endpoint verifies the signature, returns `{"callbackStatus":"SUCCESS"}` with HTTP `2xx`, and deduplicates on `orderId` + `orderStatus`.
 - [ ] `70` and `72` (including `72` after `60`) release or reverse the payout on your side, and a replacement is only created after the original is final.
@@ -70,6 +72,7 @@ Sources: https://docs.velafi.com/docs/guides/global-payments.md, https://docs.ve
 - [ ] `POST /v2/order/fiat_to_fiat` sends a unique `clientId` (max 40 chars); a repeated one is rejected with `-1174`. Outcome-unknown responses are resolved with `GET /v2/orders?orderType=fiat_to_fiat` for the time window, matching `clientId`.
 - [ ] Status code handling uses the global payment table, not the ramp table: `60` completed; `71` pay-in cancelled (including review rejection or timeout), `72` payout cancelled and `90` risk review rejected are final failures.
 - [ ] `GLOBAL_PAYMENT_WEBHOOK` deduplicates on `orderId` + `orderStatus` and tolerates skipped statuses.
+- [ ] When registering the recipient beneficiary, if `POST /v2/payments` returns `status` `3` with `failReason` `account already exists`, the code uses `sameAccountNumberId` as the `userPaymentId`. It does not search `GET /v2/payments` for the account: that list is paged (20 per page by default) and sorted newest first, so an older beneficiary drops off the first pages as new ones are added.
 
 ## Crypto withdrawals from merchant wallets
 

@@ -99,7 +99,15 @@ velafi_grep -- '-1023|-2015|-2019|-1022' .
 - No handling or alerting for `-1023`, `-2015`, `-2019`: WARN.
 - No `-1022` refresh-and-resend, or a new token fetched on every request: WARN.
 
-## 9. Other checks
+## 9. Duplicate beneficiaries (FAIL)
+
+- `sameAccountNumberId` — Should appear wherever `POST /v2/payments` is called. No hit at all while the code saves beneficiaries: FAIL.
+- `account already exists|failReason` near the add-beneficiary call — Read the branch: it must use `sameAccountNumberId`, not search the list.
+- `/v2/payments\b` with `currentPage` or `pageSize` — List reads. Each one used to find a record must loop through pages until `total` is reached. A fixed `currentPage` (or no `currentPage` at all) in a lookup: FAIL.
+
+See "Duplicate beneficiaries" in `flow-trace.md` for what PASS and FAIL look like.
+
+## 10. Other checks
 
 - **VelaFi called from client code**: `api(-test)?\.velafi\.com|X-BH-` in `src/components`, `pages/` client code, `*.tsx`/`*.jsx` bundles, mobile app sources — FAIL
 - **Branching on HTTP 401/429**: `status(Code)?\s*===?\s*(401|429)` in the VelaFi client — WARN (VelaFi returns 400 + `code`)

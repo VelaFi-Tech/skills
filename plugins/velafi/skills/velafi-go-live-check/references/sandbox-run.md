@@ -25,6 +25,7 @@ For each launching flow:
 4. Poll the record until it is final or the wait below has passed. Webhooks are not sent in the sandbox, so poll and use the webhook self-test for the handler.
 5. Check the developer's own system: the record reached the expected state and the ledger moved once, by the right amount.
 6. Run the idempotency check once per create call: send the same `clientId` again and expect the duplicate rejection (`-1174`, or `Duplicate withdrawal request` for crypto withdrawals), and check the code then looks the record up instead of failing.
+7. For flows that save beneficiaries, add the same account number twice through the developer's code. Expect the second `POST /v2/payments` to return `status` `3`, `account already exists` and `sameAccountNumberId` equal to the first `userPaymentId`, and check the code goes on to use that ID. Then save more than 20 other test beneficiaries under the same merchant and repeat, so the original drops off the first page of `GET /v2/payments`: the flow must still reach the payout.
 
 ## What the sandbox can show
 
