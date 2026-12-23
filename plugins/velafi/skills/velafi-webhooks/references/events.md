@@ -19,7 +19,7 @@ https://docs.velafi.com/api-reference/webhooks/fiat-fiat-order-message-push.md
 
 - Only orders created through the API.
 - Key fields: `orderId`, `clientId`, `onRampCountry`, `onRampMerchantId`, `onRampFiat`, `onRampFiatAmount`, `onRampFiatFee`, `offRampCountry`, `offRampMerchantId`, `offRampFiat`, `offRampFiatAmount`, `offRampFiatFee`, `orderPrice`, `orderStatus`.
-- Statuses sent: `10`, `31`, `41` pay-in pending, `51` payout pending, `60` released, `71` pay-in canceled, `72` payout canceled. Read status codes together with order type: `71`/`72` mean different things for ramp orders.
+- Statuses sent: `10`, `31`, `41` pay-in pending, `51` payout pending, `60` released, `71` pay-in canceled, `72` payout canceled, `74` refunded, `75` refunding. A refund can finish with no event after `75`: poll Get Order for `74`. Read status codes together with order type: `71`/`72` mean different things for ramp orders.
 - Dedupe: `orderId` + `orderStatus`.
 
 ## FUNDING_WEBHOOK — fiat activity on the merchant's Pending Fund account
@@ -63,7 +63,7 @@ https://docs.velafi.com/api-reference/webhooks/crypto-withdraw-message-push.md
 
 https://docs.velafi.com/api-reference/webhooks/webhook-setup#delivery-and-retries
 
-- Success = HTTP 2xx and a JSON object with `"callbackStatus":"SUCCESS"`. Timeouts: 60 s connect/write/read.
+- Success = HTTP `200` (not `201`, `202` or `204`) and a JSON object with `"callbackStatus":"SUCCESS"`. Timeouts: 60 s connect/write/read.
 - 3 attempts in total: about 5–10 min after the first failure, then about 60–65 min after the second. Then dropped; no redelivery endpoint.
 - Duplicates happen. Order is not guaranteed. For `ORDER_WEBHOOK`, `GLOBAL_PAYMENT_WEBHOOK`, `FUNDING_WEBHOOK` and `ON_RAMP_WITHDRAW_WEBHOOK`, an event whose record changed status before the attempt is discarded, so intermediate statuses can be skipped.
 - Events are queued only while an active webhook exists for the type. Queued events survive a disable/delete and go to a new active webhook of the same type created within about 15 days (except `CRYPTO_WITHDRAW_WEBHOOK`).

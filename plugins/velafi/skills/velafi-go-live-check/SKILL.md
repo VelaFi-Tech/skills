@@ -62,7 +62,7 @@ Run every pattern group in `references/risky-patterns.md` and inspect each hit i
 4. Missing or wrong signature verification (none, or over re-serialized JSON).
 5. Static, reused, timestamp-only or missing `clientId`.
 6. Retries on create calls without a `clientId` lookup; no handling of outcome-unknown codes.
-7. Status handling that ignores `80`/`81` when polling, or `72` after `60`.
+7. Status handling that ignores `80`/`81` when polling, or a refund after `60` (ramp `72`, global payment `75`/`74`).
 8. No IP whitelist / egress IP note; no handling of `-1023`, `-2015`, `-2019`.
 9. Duplicate beneficiaries: `status` `3` `account already exists` handled by searching `GET /v2/payments` instead of using `sameAccountNumberId`; list reads that do not page through to `total`.
 10. Other: VelaFi called from browser/mobile code, branching on HTTP 401/429, floats for amounts, production URL hardcoded instead of configured, no token caching or no `-1022` refresh.
@@ -81,7 +81,7 @@ Evaluate every item in the shared checklist below, then the per-flow checklist i
 **Webhooks**
 - A production webhook is planned per event type in use, registered before the first live transaction.
 - Each webhook's `publicKey` is stored in config and the `signature` header is verified over the raw body bytes before parsing.
-- Every accepted delivery is acknowledged with HTTP 2xx and exactly `{"callbackStatus":"SUCCESS"}`; failed verification returns `{"callbackStatus":"FAIL"}`.
+- Every accepted delivery is acknowledged with HTTP 200 and exactly `{"callbackStatus":"SUCCESS"}`; failed verification returns `{"callbackStatus":"FAIL"}`.
 - Handler verifies, stores, acknowledges, and processes asynchronously.
 - Idempotent on event type + record id (`orderId`, `txId`, `withdrawId`) + status.
 - Does not rely on order or on seeing every status; reads current state before acting.
@@ -96,7 +96,7 @@ Evaluate every item in the shared checklist below, then the per-flow checklist i
 
 **Limits** — merchant and channel limits checked; `-5050`, `-5060`, `-5029`, `-5030`, `-5081` handled; higher limits requested if needed; rate limits respected.
 
-**Monitoring** — requests logged with `clientId` and VelaFi IDs; alerts on token failures, webhook silence or non-acknowledgement, error-rate spikes, outcome-unknown codes, stuck records, and low balances.
+**Monitoring** — requests logged with `clientId` and VelaFi IDs; subscribed to https://status.velafi.com for incidents; alerts on token failures, webhook silence or non-acknowledgement, error-rate spikes, outcome-unknown codes, stuck records, and low balances.
 
 ### 4. Trace each flow end to end
 

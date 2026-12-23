@@ -51,6 +51,7 @@ QR image links expire one hour after the response. Call the endpoint again for a
 
 | Code | Meaning | Action |
 |---|---|---|
+| `-5068` | ARS: the VelaFi account does not have Reliance access | Contact VelaFi; do not retry |
 | `-5084` | The currency account's channel does not support multiple virtual accounts | Use a supported channel |
 | `-5085` | Alias already exists and is pending | Poll List Virtual Accounts |
 | `-5086` | Alias already exists and is active | Read its details; do not recreate |

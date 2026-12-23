@@ -1,6 +1,6 @@
 ---
 name: velafi-global-payments
-description: Build VelaFi global payments, cross-border fiat-to-fiat transfers over stablecoin rails with fiat_to_fiat orders. Covers listing supported corridors (fiat/fiat pairs), payment methods per side, locking a rate with a fiat/fiat quoteId, registering the recipient beneficiary, creating the order with on-ramp and off-ramp merchants, showing pay-in instructions, global payment status codes (41, 51, 60, 71, 72, 90) and GLOBAL_PAYMENT_WEBHOOK. Use when a developer wants to send MXN to a USD bank account, pay ARS or COP from MXN, move BRL to USD in Hong Kong, build cross-border or remittance payments, or handle fiat_to_fiat order statuses.
+description: Build VelaFi global payments, cross-border fiat-to-fiat transfers over stablecoin rails with fiat_to_fiat orders. Covers listing supported corridors (fiat/fiat pairs), payment methods per side, locking a rate with a fiat/fiat quoteId, registering the recipient beneficiary, creating the order with on-ramp and off-ramp merchants, showing pay-in instructions, global payment status codes (41, 51, 60, 71, 72, 74, 75, 90) and GLOBAL_PAYMENT_WEBHOOK. Use when a developer wants to send MXN to a USD bank account, pay ARS or COP from MXN, move BRL to USD in Hong Kong, build cross-border or remittance payments, or handle fiat_to_fiat order statuses.
 license: Apache-2.0
 ---
 
@@ -52,7 +52,7 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
 4. **Optional: lock the rate.** `GET /v2/user/fiat-quote?onRampCountry=Mexico&onRampFiat=MXN&offRampCountry=Argentina&offRampFiat=ARS&createQuoteId=true`. `price` = units of off-ramp fiat per 1 unit of on-ramp fiat. `quoteId` is valid **20 s** in production (300 s sandbox), single-use, bound to the corridor. Request it right before creating the order. Limit: 500 requests per minute.
    - https://docs.velafi.com/api-reference/quote/get-user-quote-for-fiat-fiat.md
 5. **Create the order.** `POST /v2/order/fiat_to_fiat` with:
-   - On-ramp leg: `onRampCountry`, `onRampFiat`, `onRampPaymentId` (pay-in channel), `onRampMerchantId`, `onRampFiatAmount`, optional `depositAlias`, `inFieldJson.bank` when `onRampPaymentId` is `141`.
+   - On-ramp leg: `onRampCountry`, `onRampFiat`, `onRampPaymentId` (pay-in channel), `onRampMerchantId`, `onRampFiatAmount`, optional `depositAlias`.
    - Off-ramp leg: `offRampCountry`, `offRampFiat`, `offRampPaymentId` (the beneficiary's `userPaymentId`), `offRampMerchantId`, `offRampFiatAmount` (used only when `onRampFiatAmount` is not sent).
    - Shared: unique `clientId` (max 40 chars, unique across all `fiat_to_fiat` orders), optional `quoteId`, `remark`.
    - Response `data.orderId`. Store it with your `clientId`.
@@ -61,9 +61,9 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
    - https://docs.velafi.com/api-reference/order/retrieve-a-specific-order.md
 7. **Documents.** In `11` or `31`, upload with `POST /v2/order/invoice` (`orderType=fiat_to_fiat`, up to 5 files, 5 MB each). `11` moves to `12`; after a `31` upload the order shows `41` or `51` again.
    - https://docs.velafi.com/api-reference/order/upload-invoice-documents-for-a-specific-order.md
-8. **Track to completion.** Handle `GLOBAL_PAYMENT_WEBHOOK` and poll Get Order. `60` = payout complete. `71`, `72`, `90` = failed and final. Read `references/statuses-and-pairs.md`.
+8. **Track to completion.** Handle `GLOBAL_PAYMENT_WEBHOOK` and poll Get Order. `60` = payout complete. `71`, `72`, `90` = failed and final. A completed order can still be refunded: `75` (refunding), then `74` (refunded, in full or in part; read `refundAmount`). Read `references/statuses-and-pairs.md`.
    - https://docs.velafi.com/api-reference/webhooks/fiat-fiat-order-message-push.md
-9. **Reconcile.** A scheduled job re-reads every order open on your side by `orderId`. For lists use `GET /v2/orders?orderType=fiat_to_fiat` (time range matches the last update time). The `orderStatus` filter for fiat_to_fiat matches the stored status: only `10`, `11`, `12`, `60`, `72` match exactly, so filter in your own code on the returned `orderStatus`.
+9. **Reconcile.** A scheduled job re-reads every order open on your side by `orderId`. For lists use `GET /v2/orders?orderType=fiat_to_fiat` (time range matches the last update time). The `orderStatus` filter for fiat_to_fiat matches the stored status: only `10`, `11`, `12`, `72`, `74`, `75` match exactly (`60` also returns refunded orders), so filter in your own code on the returned `orderStatus`.
 
 ### Retries and idempotency
 
@@ -76,9 +76,9 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
 - All VelaFi calls are server-side only.
 - Default to the sandbox. Get explicit developer confirmation before any production call or money movement.
 - Never report a payment as delivered before `orderStatus` `60` is confirmed (webhook or Get Order).
-- **Always interpret `orderStatus` with `orderType`.** For fiat_to_fiat, `71` = pay-in cancelled (final), `72` = payout cancelled (final), `90` = risk review rejected. For ramp orders `71` means "Cancelling" and `72` "Refunded". Never share one status mapper across order types.
+- **Always interpret `orderStatus` with `orderType`.** For fiat_to_fiat, `71` = pay-in cancelled (final), `72` = payout cancelled (final), `74` = refunded (final), `75` = refunding, `90` = risk review rejected. For ramp orders `71` means "Cancelling" and `72` "Refunded". Never share one status mapper across order types.
 - Review rejections and review timeouts are reported as `71`, not as a separate rejected code.
-- Deduplicate `GLOBAL_PAYMENT_WEBHOOK` on `orderId` + `orderStatus`. It is sent only for API-created orders and only for `10`, `31`, `41`, `51`, `60`, `71`, `72`; statuses can be skipped. It does not send `11`, `12` or `90`, so poll for those.
+- Deduplicate `GLOBAL_PAYMENT_WEBHOOK` on `orderId` + `orderStatus`. It is sent only for API-created orders and only for `10`, `31`, `41`, `51`, `60`, `71`, `72`, `74`, `75`; statuses can be skipped. It does not send `11`, `12` or `90`, so poll for those. A refund can finish with no event after `75`: poll Get Order for `74`.
 - Use the beneficiary's `userPaymentId` as `offRampPaymentId`, not a payment method ID. `onRampPaymentId` is a payment method ID.
 - Verify the corridor in `GET /v2/base/fiat/symbols` before quoting; do not assume the reverse direction exists.
 
@@ -86,8 +86,8 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
 
 - Sandbox: `https://api-test.velafi.com`. **Webhooks are not sent**: poll `GET /v2/order/detail?orderType=fiat_to_fiat&orderId=...`.
 - Create an order with on-ramp and off-ramp merchants in different currencies and confirm the status progresses. The fiat deposit simulator is documented for merchant fiat accounts (https://docs.velafi.com/docs/sandbox#sandbox-testing-tools); confirm with VelaFi how to pay a fiat_to_fiat pay-in in the sandbox.
-- Test duplicate `clientId`, timeout lookup through List Orders, and handling of `71`, `72`, `90`.
-- Test the webhook handler with a recorded payload: signature verified, HTTP 2xx with exactly `{"callbackStatus":"SUCCESS"}`.
+- Test duplicate `clientId`, timeout lookup through List Orders, and handling of `71`, `72`, `90`, and of `75` / `74` after `60` (recorded payloads).
+- Test the webhook handler with a recorded payload: signature verified, HTTP 200 with exactly `{"callbackStatus":"SUCCESS"}`.
 - Before production run `velafi-go-live-check` (https://docs.velafi.com/docs/use-cases/go-live-checklist.md) and register a production `GLOBAL_PAYMENT_WEBHOOK`.
 
 ## Reference links

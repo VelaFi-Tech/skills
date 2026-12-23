@@ -15,7 +15,7 @@ Source: https://docs.velafi.com/docs/order-statuses.md and https://docs.velafi.c
 | `60` | Completed | Crypto credited to the merchant wallet. | Yes (unless later refunded) |
 | `70` | Cancelled | Cancelled. Orders that expired unpaid are also `70`. | Yes |
 | `71` | Cancelling | Being cancelled; a scheduled job finishes it. | No |
-| `72` | Refunded | Refund complete. | Yes |
+| `72` | Refunded | Refund complete, in full or in part; read `refundAmount` in Get Order. | Yes |
 | `73` | Refunding | Refund in progress. | No |
 | `80` | Rejected | Rejected in review (also review timed out). | Yes |
 | `81` | Risk review rejected | Rejected in risk review. | Yes |

@@ -8,9 +8,9 @@ All endpoints need the `X-BH-TOKEN` header; POST bodies are JSON (`Content-Type:
 | Deposit address | `GET /v2/assets/depositAddress` | https://docs.velafi.com/api-reference/merchant/get-crypto-deposit-address.md |
 | Deposit history | `GET /v2/assets/depositOrders` | https://docs.velafi.com/api-reference/crypto-wallet/get-crypto-deposit-history.md |
 | Withdrawal quota | `GET /v2/assets/withdrawQuota` | https://docs.velafi.com/api-reference/crypto-wallet/get-withdrawal-quota.md |
-| Add whitelist address | `POST /v2/user/whitelistAddress` | https://docs.velafi.com/api-reference/crypto-wallet/add-whitelist-address.md |
-| List whitelist | `GET /v2/user/whitelistAddress` | https://docs.velafi.com/api-reference/crypto-wallet/get-whitelist-addresses.md |
-| Delete whitelist entry | `DELETE /v2/user/whitelistAddress/{addressId}` | https://docs.velafi.com/api-reference/crypto-wallet/delete-whitelist-address.md |
+| Add whitelist address (excluded accounts only) | `POST /v2/user/whitelistAddress` | https://docs.velafi.com/api-reference/crypto-wallet/add-whitelist-address.md |
+| List whitelist (excluded accounts only) | `GET /v2/user/whitelistAddress` | https://docs.velafi.com/api-reference/crypto-wallet/get-whitelist-addresses.md |
+| Delete whitelist entry (excluded accounts only) | `DELETE /v2/user/whitelistAddress/{addressId}` | https://docs.velafi.com/api-reference/crypto-wallet/delete-whitelist-address.md |
 | Create withdrawal | `POST /v2/assets/withdraw` | https://docs.velafi.com/api-reference/crypto-wallet/create-crypto-withdrawal.md |
 | Withdrawal history | `GET /v2/assets/withdrawalOrders` | https://docs.velafi.com/api-reference/crypto-wallet/get-crypto-withdrawal-history.md |
 | Internal transfer | `POST /v2/assets/internalTransfer` | https://docs.velafi.com/api-reference/merchant/crypto-transfer.md |
@@ -28,18 +28,16 @@ Query `tokenId`, `chainType`, `merchantId` (all required). Response: `allowDepos
 | --- | --- | --- |
 | `USDT` | `TRC20` | Tron |
 | `USDT` | `ERC20` | Ethereum |
-| `USDT` | `BEP20` | BNB Smart Chain |
 | `USDT` | `POL` | Polygon |
 | `USDT` | `SPL20` | Solana |
 | `USDC` | `ERC20` | Ethereum |
 | `USDC` | `POL` | Polygon |
 | `USDC` | `SPL20` | Solana |
+| `USDC` | `ARC` | Arc |
 | `BTC` | `BTC` | Bitcoin |
 | `COPM` | `POL` | Polygon (POS) |
 | `BRL1` | `POL` | Polygon (POS) |
 | `MXNB` | `Arbitrum` | Arbitrum |
-| `MMXN` | `ERC20` | Ethereum |
-| `MMXN` | `TRC20` | Tron |
 
 ## Deposit history
 
@@ -49,17 +47,25 @@ Query (all optional): `merchantId`, `crypto`, `txId`, `startTime`, `endTime` (ms
 
 Query `crypto` (required), `chainType` (optional). Response: `crypto`, `minCryptoAmount` (`0` = no minimum, external addresses), `chainTypeInfo[]` with `chainType`, `allowWithdraw` (`false` = external withdrawals rejected; `true` does not guarantee acceptance), `fee`, `feeCrypto` (same as `crypto`). Errors: `Token not found`, `Chain type not found`.
 
-## Whitelist
+## Withdrawal addresses
+
+API withdrawals only go to addresses saved in the Address Book in the dashboard (**Security → Address Management → Add Address**, confirmed with Google Authenticator). There is no API to add them. The merchant ID, network, address and memo or tag in the request must match a saved entry, and entries belong to one merchant. Otherwise: `-5110` (`This address is not in your address book`). Doc: https://docs.velafi.com/api-reference/crypto-wallet/create-crypto-withdrawal#withdrawal-addresses
+
+To be excluded from this rule, the developer contacts their VelaFi account manager.
+
+### Whitelist API (excluded accounts only)
+
+For other accounts, adding an address returns `-5111` (`The whitelist API is disabled`), and the whitelist is not used to check withdrawals. For excluded accounts, the address must be on the whitelist, and entries apply to every merchant under the API user.
 
 Add body: `crypto` (enabled token), `chainType`, `address` (must be valid for the network), `addressTag` (optional; withdrawals must then use the same tag), `remark`. A duplicate of the same `crypto`/`chainType`/`address`/`addressTag` is rejected. Returns `addressId`.
 
-List query: `crypto`, `chainType`, `address`, `addressTag`, `currentPage` (default 1), `pageSize` (1-1000, default 10). Delete returns `data: true`; API withdrawals to that address are rejected afterwards.
+List query: `crypto`, `chainType`, `address`, `addressTag`, `currentPage` (default 1), `pageSize` (1-1000, default 10). Delete returns `data: true`; for excluded accounts, API withdrawals to that address are rejected afterwards. It does not change the Address Book.
 
 ## Create withdrawal
 
 Body: `merchantId`, `clientId` (required), `crypto`, `chainType`, `address`, `addressTag` (optional), `cryptoAmount` (> 0), `remark` (optional). Response `data.orderId`.
 
-- Rejected unless an active whitelist entry matches `address`, `chainType`, `addressTag` and covers `crypto`. Account controls such as a withdrawal freeze can also reject it.
+- Rejected with `-5110` unless the merchant, network, `address` and `addressTag` match an Address Book entry (excluded accounts: an active whitelist entry that also covers `crypto`). Account controls such as a withdrawal freeze can also reject it.
 - Reusing a `clientId` of the same kind (external or VelaFi destination) for this merchant: `Duplicate withdrawal request`.
 - Counts toward the merchant's crypto limit; over-limit requests are rejected.
 - External addresses only:
@@ -78,6 +84,6 @@ Query `merchantId` (required), `crypto`, `clientId`, `startTime`, `endTime`, `pa
 
 ## Internal transfer
 
-Body: `fromMerchantId`, `toMerchantId`, `tokenId` (`USDT`, `USDC`, `BTC`, `MMXN`), `amount`, `clientId` (optional but always send it). Response: `id`, `tokenId`, `amount` (negative = sender debit), `clientId`, `merchantId`, `fromMerchantId`, `toMerchantId`. Reused `clientId` from the same sender: `-4040` `Duplicate withdrawal request`, no second transfer.
+Body: `fromMerchantId`, `toMerchantId`, `tokenId` (`USDT`, `USDC`, `BTC`), `amount`, `clientId` (optional but always send it). Response: `id`, `tokenId`, `amount` (negative = sender debit), `clientId`, `merchantId`, `fromMerchantId`, `toMerchantId`. Reused `clientId` from the same sender: `-4040` `Duplicate withdrawal request`, no second transfer.
 
 History query: `merchantId`, `tokenId`, `clientId`, `startTime`, `endTime`, `pageSize`. Each transfer produces two records; `merchantId` tells you whose side the record is.

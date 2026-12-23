@@ -50,7 +50,7 @@ For each event, report PASS, WARN or FAIL:
 
 | Check | PASS | FAIL |
 |---|---|---|
-| (a) Valid signature | HTTP 2xx and a body that is exactly `{"callbackStatus":"SUCCESS"}` | Any other status or body. Extra keys, different casing or `{"status":"ok"}` count as failures. |
+| (a) Valid signature | HTTP `200` and a body that is exactly `{"callbackStatus":"SUCCESS"}` | Any other status (including `201` or `204`) or body. Extra keys, different casing or `{"status":"ok"}` count as failures. |
 | (b) Duplicate | The same event sent again (new `timestamp`, new signature) is acknowledged again with SUCCESS, and the handler does not process it twice | Not acknowledged, or processed twice |
 | (c) Tampered signature | Not acknowledged with SUCCESS | Acknowledged with SUCCESS: the handler is not verifying signatures |
 | (c) Missing `signature` header | Not acknowledged with SUCCESS | Acknowledged with SUCCESS |

@@ -12,9 +12,11 @@ Sources: https://docs.velafi.com/docs/order-statuses.md, https://docs.velafi.com
 | `31` | Supporting documents pending | Documents required and none uploaded. After upload the order shows `41` or `51` again | No |
 | `41` | Pay-in pending | Waiting for the sender's fiat deposit | No |
 | `51` | Payout pending | Pay-in leg complete, payout leg in progress | No |
-| `60` | Completed | Payout leg complete | Yes |
+| `60` | Completed | Payout leg complete. Can still be refunded later (`75`, then `74`) | Yes, unless later refunded |
 | `71` | Pay-in cancelled | Pay-in leg cancelled. Review rejections and review timeouts are also `71` | Yes |
 | `72` | Payout cancelled | Payout leg cancelled | Yes |
+| `74` | Refunded | Refunded in full or in part; read `refundAmount` | Yes |
+| `75` | Refunding | Refund in progress | No |
 | `90` | Risk review rejected | Rejected in risk review | Yes |
 
 ### Same codes, different meaning (ramp vs global payment)
@@ -25,7 +27,7 @@ Sources: https://docs.velafi.com/docs/order-statuses.md, https://docs.velafi.com
 | `72` | Refunded (final) | Payout cancelled (final) |
 | `90` | Never returned | Risk review rejected (final) |
 
-Ramp-only codes such as `40`, `50`, `70`, `80`, `81` do not appear on fiat_to_fiat orders; `41` and `51` do not appear on ramp orders.
+Ramp-only codes such as `40`, `50`, `70`, `80`, `81` do not appear on fiat_to_fiat orders; `41`, `51`, `74` and `75` do not appear on ramp orders.
 
 ### Internal statuses and how they are reported
 
@@ -39,15 +41,16 @@ Ramp-only codes such as `40`, `50`, `70`, `80`, `81` do not appear on fiat_to_fi
 | `90` (review rejected) | `71` |
 | `91` (risk review rejected) | `90` |
 
-Because `GET /v2/orders` filters fiat_to_fiat on the **stored** status: `10`, `11`, `12`, `60`, `72` match exactly; `41`/`51` can also return orders reported as `31`; filtering by `31`, `71` or `90` does not return exactly those orders.
+Because `GET /v2/orders` filters fiat_to_fiat on the **stored** status: `10`, `11`, `12`, `72`, `74`, `75` match exactly; `60` also returns orders reported as `74` or `75`; `41`/`51` can also return orders reported as `31`; filtering by `31`, `71` or `90` does not return exactly those orders.
 
 ## GLOBAL_PAYMENT_WEBHOOK
 
 - Sent only for fiat_to_fiat orders created through the API.
-- Statuses sent: `10`, `31`, `41`, `51`, `60`, `71`, `72`. Other statuses are not sent.
+- Statuses sent: `10`, `31`, `41`, `51`, `60`, `71`, `72`, `74`, `75`. Other statuses are not sent.
+- A refund can finish with no event after `75`. Poll Get Order for `74`.
 - A status can be skipped if the order already moved on. Duplicates possible: deduplicate on `orderId` + `orderStatus`.
 - Payload fields (strings): `webhookId`, `eventType`, `orderId`, `clientId` (omitted if none), `userId`, `onRampCountry`, `onRampMerchantId`, `onRampFiat`, `onRampFiatAmount`, `onRampFiatFee`, `offRampCountry`, `offRampMerchantId`, `offRampFiat`, `offRampFiatAmount`, `offRampFiatFee`, `orderPrice`, `orderStatus`, `createTime`, `updateTime`, `timestamp`.
-- Acknowledge with HTTP 2xx and exactly `{"callbackStatus":"SUCCESS"}`.
+- Acknowledge with HTTP 200 and exactly `{"callbackStatus":"SUCCESS"}`.
 
 ## Supported pairs (from the guide; always confirm with `GET /v2/base/fiat/symbols`)
 

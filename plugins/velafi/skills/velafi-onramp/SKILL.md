@@ -15,7 +15,7 @@ Use this skill for **local currency in, stablecoin out**. Use a sibling skill fo
 - `velafi-api-setup`: API key, IP whitelist, token generation (`X-BH-TOKEN`). Do this first.
 - `velafi-webhooks`: registering webhooks, verifying the `signature` header, the exact acknowledgement body.
 - `velafi-offramp-payouts`: stablecoin in, local currency paid to a beneficiary (`crypto_to_fiat`).
-- `velafi-crypto-wallet`: balances, deposit addresses, whitelisted withdrawals, internal transfers.
+- `velafi-crypto-wallet`: balances, deposit addresses, withdrawals to saved addresses, internal transfers.
 - `velafi-global-payments`: fiat in one country, fiat out in another (`fiat_to_fiat`).
 - `velafi-onboard-merchants`: creating merchants and activating currency accounts.
 - `velafi-collect-virtual-accounts`: collecting payer deposits into the currency account (this fills the Pending Fund balance used by prefunded orders).
@@ -64,7 +64,7 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
    - https://docs.velafi.com/api-reference/quote/get-user-quote-for-crypto-fiat.md
 3. **Create the order.** `POST /v2/order/fiat_to_crypto` with `merchantId`, `country` (full name), `fiat`, `crypto`, `paymentId`, `fiatAmount` or `cryptoAmount` (if both, `fiatAmount` wins), a unique `clientId` (max 40 chars), and optional `quoteId`.
    - Prefunded: `paymentId: 70`. If covered, the order is paid right after creation and moves to `60`, unless it first needs review or documents (`10`, `11`, `31`). The debit appears in Funding Records as `BUY_CRYPTO`.
-   - Pay-per-order: `paymentId` of the merchant's channel (see https://docs.velafi.com/docs/payment-methods.md). Add `depositAlias` when each payer has a virtual account. PSE (`141`) needs `inFieldJson.bank` (PSE bank code). Order starts in `40`, or `10`, `11`, `31`.
+   - Pay-per-order: `paymentId` of the merchant's channel (see https://docs.velafi.com/docs/payment-methods.md). Add `depositAlias` when each payer has a virtual account. Order starts in `40`, or `10`, `11`, `31`.
    - Automatic withdrawal (only if enabled for the account): add `network` and `address` (both or neither). Production networks `POL` or `SPL20`; sandbox `POL` or `TSPL20`. Accounts without the feature get `-4040` ("You are currently not a user of the onRamp automatic withdrawal service.").
    - Response: `{"code":200,"msg":"SUCCESS","data":{"orderId":...}}`. Store `orderId` with your `clientId`.
    - https://docs.velafi.com/api-reference/order/create-a-fiat-to-crypto-order.md
@@ -72,7 +72,7 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
    - https://docs.velafi.com/api-reference/order/retrieve-a-specific-order.md
    - https://docs.velafi.com/api-reference/order/confirm-a-specific-order.md
 5. **Track to completion.** Handle `ORDER_WEBHOOK` (`orderType` `BUY`) and also poll `GET /v2/order/detail?orderType=fiat_to_crypto&clientId=...`. Done at `60`; failed at `70`, `80`, `81`. Polling shows review rejections as `80`/`81`; the webhook sends them as `70`. Read `references/statuses-and-failures.md`.
-6. **Optional: deliver the crypto.** Automatic withdrawal sends `ON_RAMP_WITHDRAW_WEBHOOK` on success only (key on `orderId`, record `txHash`); failed ones send nothing. Both automatic and manual withdrawals send `CRYPTO_WITHDRAW_WEBHOOK` at a final status; for an automatic one its `clientId` is the on-ramp `orderId`. For a manual withdrawal use `velafi-crypto-wallet`.
+6. **Optional: deliver the crypto.** Automatic withdrawal sends `ON_RAMP_WITHDRAW_WEBHOOK` on success only (key on `orderId`, record `txHash`); failed ones send nothing. Both automatic and manual withdrawals send `CRYPTO_WITHDRAW_WEBHOOK` at a final status; for an automatic one its `clientId` is the on-ramp `orderId`. For a manual withdrawal use `velafi-crypto-wallet`; the destination must first be saved in the Address Book in the dashboard.
    - https://docs.velafi.com/api-reference/webhooks/on-ramp-withdraw-message-push.md
 7. **Reconcile.** Scheduled job re-reads every order open on your side with Get Order; use `GET /v2/orders` with a time range for totals and `GET /v2/merchant/funding/records` for `DEPOSIT` and `BUY_CRYPTO`. Webhooks are dropped after 3 failed attempts.
 
@@ -101,7 +101,7 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
 - Sandbox: `https://api-test.velafi.com`. **Webhooks are not sent in the sandbox**: poll `GET /v2/order/detail`.
 - Fund a test merchant's balance, or pay a pay-per-order order, with the fiat deposit simulator `POST /v2/platform/test/deposit` (query params `merchantId`, `fiat`, `fiatAmount`, `paymentId`, optional `depositAlias`). See https://docs.velafi.com/docs/sandbox#sandbox-testing-tools
 - Test the expiry path by creating a pay-per-order order and not paying it. Simulators only produce successful deposits.
-- Check: duplicate `clientId` handling, timeout lookup path, `70` handling, webhook handler returns HTTP 2xx with exactly `{"callbackStatus":"SUCCESS"}` (test with a recorded payload).
+- Check: duplicate `clientId` handling, timeout lookup path, `70` handling, webhook handler returns HTTP 200 with exactly `{"callbackStatus":"SUCCESS"}` (test with a recorded payload).
 - Before production, run `velafi-go-live-check` and the use-case checklist: https://docs.velafi.com/docs/use-cases/convert-to-stablecoins#go-live-checklist
 
 ## Reference links

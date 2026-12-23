@@ -132,7 +132,7 @@ Doc: https://docs.velafi.com/api-reference/merchant/get-a-list-of-merchant-accou
 
 ### 6. Optional: virtual accounts
 
-Once the channel is `2`, give each of the customer's payers its own deposit details with `POST /v2/merchant/virtual/accounts` (`merchantId`, `fiat`, `paymentId`, `alias`). Available for MXN, ARS, BRL and COP. Use the `velafi-collect-virtual-accounts` skill for the full flow.
+Once the channel is `2`, give each of the customer's payers its own deposit details with `POST /v2/merchant/virtual/accounts` (`merchantId`, `fiat`, `paymentId`, `alias`). Available for MXN, ARS, BRL and COP; additional ARS virtual accounts require Reliance access (`-5068` without it). Use the `velafi-collect-virtual-accounts` skill for the full flow.
 
 ### 7. Use the customer's MID everywhere
 
