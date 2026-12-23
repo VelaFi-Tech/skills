@@ -79,7 +79,7 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
 - Default to the sandbox. Get explicit developer confirmation before any production call or money movement.
 - Never tell a user or mark a payout paid before `orderStatus` `60` is confirmed (webhook or Get Order).
 - Only use beneficiaries in `status` `1`, with the same `merchantId`, currency and channel as the order. Register once and reuse; never create duplicate beneficiaries.
-- Treat `60` as possibly not final: a returned payout moves a completed order to `73`/`72` and the crypto goes back to the wallet. Handle `72` after `60`.
+- Treat `60` as possibly not final: a returned payout moves a completed order to `73`/`72` and the crypto goes back to the wallet. Handle `72` after `60`. A refund can be partial: reverse `refundAmount` (in `refundCurrency`) from Get Order, not the full order amount. Do not use `hasRefund` to detect a refund.
 - Deduplicate `ORDER_WEBHOOK` on `orderId` + `orderStatus`; it is only sent for API-created orders, never sends `71`/`73`, and sends `80`/`81` as `70`.
 - Read `orderStatus` with `orderType` (ramp and global payment codes differ).
 - Do not resubmit `80`/`81` orders unchanged. For orders stuck in `40`, contact VelaFi support with the `orderId`.
@@ -91,7 +91,7 @@ Base URLs: production `https://api.velafi.com`, sandbox `https://api-test.velafi
 - Fund a test wallet with `POST /v2/platform/test/crypto/deposit?merchantId=...&crypto=USDT&amount=500` (USDT or USDC only). https://docs.velafi.com/docs/sandbox#sandbox-testing-tools
 - Some payment method IDs differ in the sandbox (for example CBU/CVU Momentum `18` instead of `63`). https://docs.velafi.com/docs/payment-methods#sandbox-vs-production-ids
 - Bounced payouts cannot be simulated: test `70` and `72` handling with recorded payloads.
-- Check the `-1131`, `-1174`, timeout and `72`-after-`60` paths, and that the webhook handler returns HTTP 2xx with exactly `{"callbackStatus":"SUCCESS"}`.
+- Check the `-1131`, `-1174`, timeout and `72`-after-`60` paths, and that the webhook handler returns HTTP 200 with exactly `{"callbackStatus":"SUCCESS"}`.
 - Before production run `velafi-go-live-check` and https://docs.velafi.com/docs/use-cases/payouts-funded-by-stablecoins#go-live-checklist
 
 ## Reference links

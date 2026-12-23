@@ -58,7 +58,7 @@ Before it writes any code, the agent asks a few setup questions, such as the cou
 | `velafi-onramp` | Convert local currency to stablecoins (prefunded or pay-per-order). |
 | `velafi-offramp-payouts` | Pay out local currency funded with stablecoins, including USD and EUR payouts. |
 | `velafi-onboard-merchants` | Onboard your own customers as merchants with KYC/KYB links and activate their currency accounts. |
-| `velafi-crypto-wallet` | Deposit addresses, whitelist, crypto withdrawals and transfers, and withdrawal monitoring. |
+| `velafi-crypto-wallet` | Deposit addresses, withdrawal addresses, crypto withdrawals and transfers, and withdrawal monitoring. |
 | `velafi-global-payments` | Fiat-to-fiat cross-border payments. |
 | `velafi-go-live-check` | Review an integration against the go-live checklist before production. |
 

@@ -73,6 +73,7 @@ Doc: https://docs.velafi.com/api-reference/merchant/create-multiple-virtual-acco
 - Use a stable ID from the developer's system as `alias` (for COP, normalize it to 6 to 21 uppercase letters or digits). The alias is permanent.
 - Response `data.status`: `1` pending, `2` active, `3` failed. ARS (`63`) returns `2` at once; other rails return `1` while the channel sets up the account.
 - Same alias again: `-5085` while pending, `-5086` once active. Treat these as "already exists" and go to step 2; do not invent a new alias.
+- `-5068`: creating additional ARS virtual accounts requires Reliance access on the VelaFi account. Stop and tell the developer to contact VelaFi.
 - `-5079`: the account is not enabled for that currency and channel. `-5071`: the merchant's currency account on that channel is not active. Check the merchant account before retrying.
 
 ### 2. Get the bank details for the alias

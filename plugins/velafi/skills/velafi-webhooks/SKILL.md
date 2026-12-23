@@ -36,7 +36,7 @@ Register one webhook per event type. A create is rejected while an active webhoo
 | Event | Sent when | Dedupe key | Page |
 |---|---|---|---|
 | `ORDER_WEBHOOK` | API-created on/off-ramp order enters `10, 11, 12, 31, 32, 40, 50, 60, 70, 72`. Rejections and timeouts are sent as `70` (polling shows `80`/`81`). | `orderId` + `orderStatus` | https://docs.velafi.com/api-reference/webhooks/fiat-crypto-order-message-push.md |
-| `GLOBAL_PAYMENT_WEBHOOK` | API-created fiat-to-fiat order enters `10, 31, 41, 51, 60, 71, 72` | `orderId` + `orderStatus` | https://docs.velafi.com/api-reference/webhooks/fiat-fiat-order-message-push.md |
+| `GLOBAL_PAYMENT_WEBHOOK` | API-created fiat-to-fiat order enters `10, 31, 41, 51, 60, 71, 72, 74, 75` | `orderId` + `orderStatus` | https://docs.velafi.com/api-reference/webhooks/fiat-fiat-order-message-push.md |
 | `FUNDING_WEBHOOK` | Funding record `DEPOSIT`, `WITHDRAW` or `BUY_CRYPTO` reaches `2` completed, `3` canceled, `4` refunded. Not sent for pending records or merchant-to-merchant transfers. | `txId` + `status` | https://docs.velafi.com/api-reference/webhooks/funding-records-message-push.md |
 | `ON_RAMP_WITHDRAW_WEBHOOK` | Automatic withdrawal of a completed API on-ramp order to its destination address succeeded (`status` always `succeeded`) | `orderId` | https://docs.velafi.com/api-reference/webhooks/on-ramp-withdraw-message-push.md |
 | `STABLE_COIN_PAYMENT_WEBHOOK` | A stablecoin payment order is confirmed (only event; `status` normally `CONFIRMED`) | `orderId` + `status` | https://docs.velafi.com/api-reference/webhooks/stablecoin-payment-order-message-push.md |
@@ -54,17 +54,17 @@ Read `references/handler-templates.md` for Node/Express, Python (Flask, FastAPI)
 2. **Verify** the `signature` header: hex-decode it, verify RSA-SHA256 (`SHA256withRSA`, PKCS#1 v1.5) over the exact raw bytes with the webhook's `publicKey` (Base64 X.509 / SubjectPublicKeyInfo DER). Never verify re-serialized JSON.
 3. Invalid or missing signature: return `{"callbackStatus":"FAIL"}`; do not process.
 4. **Store** the raw event with a unique constraint on the dedupe key (event type + record id + status). A duplicate insert is not an error.
-5. **Acknowledge**: HTTP `200`, `Content-Type: application/json`, body exactly `{"callbackStatus":"SUCCESS"}`. If storing failed, return a non-2xx so VelaFi retries.
+5. **Acknowledge**: HTTP `200`, `Content-Type: application/json`, body exactly `{"callbackStatus":"SUCCESS"}`. If storing failed, return HTTP `500` so VelaFi retries.
 6. **Process asynchronously** (worker, queue, job): read the record's current state from the API and update your system.
 
-The acknowledgement is strict. Each of these counts as a failed delivery and triggers retries and duplicates: plain `SUCCESS`/`success`/`OK`, `{"callbackStatus":"success"}`, `{"received":true}`, `{"status":"ok"}`, an empty body, whitespace or a BOM before `{`, your own error JSON, any non-2xx status, or no response within 60 seconds.
+The acknowledgement is strict. Each of these counts as a failed delivery and triggers retries and duplicates: plain `SUCCESS`/`success`/`OK`, `{"callbackStatus":"success"}`, `{"received":true}`, `{"status":"ok"}`, an empty body, whitespace or a BOM before `{`, your own error JSON, any status other than `200` (including `201`, `202` and `204`), or no response within 60 seconds.
 
 Docs: https://docs.velafi.com/api-reference/webhooks/webhook-setup.md, https://docs.velafi.com/docs/guides/webhooks.md
 
 ### 2. Process events safely
 
 - **Treat a webhook as a signal.** Deliveries can arrive out of order, and for order, global payment, funding and on-ramp withdrawal events VelaFi discards a queued event if the record's status changed before the attempt, so intermediate statuses can be skipped. Before acting, read the current state: `GET /v2/order/detail` (orders), `GET /v2/merchant/funding/records` (funding), `GET /v2/assets/withdrawalOrders` (crypto withdrawals).
-- **Never move a record backwards.** Ignore an event whose status is older than what you already hold, except documented transitions such as ramp `60` → `72` (refund after completion).
+- **Never move a record backwards.** Ignore an event whose status is older than what you already hold, except documented transitions such as ramp `60` → `72` (refund after completion) and global payment `60` → `75` → `74`.
 - **Every payload value is a JSON string**, including IDs, amounts and timestamps. Parse amounts as decimals, not floats. The `timestamp` field changes on every attempt, so never include it in the dedupe key.
 - Ignore unknown fields; payloads gain fields over time.
 
@@ -92,7 +92,7 @@ A failed delivery is attempted 3 times in total (second about 5–10 minutes aft
 ## Rules
 
 - Verify the signature on every delivery, over the raw body bytes, before parsing or acting. Never skip it "for now".
-- Return exactly `{"callbackStatus":"SUCCESS"}` with HTTP 2xx for every verified delivery you stored, including duplicates.
+- Return exactly `{"callbackStatus":"SUCCESS"}` with HTTP `200` for every verified delivery you stored, including duplicates.
 - Respond fast: verify, store, acknowledge; do slow work asynchronously.
 - Dedupe on event type + record id + status. Never on `timestamp`.
 - Never treat a webhook as the ledger or assume you receive every status; confirm the current state through the API before moving money or marking success.
@@ -103,7 +103,7 @@ A failed delivery is attempted 3 times in total (second about 5–10 minutes aft
 
 ## Verify
 
-1. Run the local self-test in `references/endpoint-self-test.md` against the developer's running handler. It signs sample `FUNDING_WEBHOOK` (DEPOSIT), `ORDER_WEBHOOK` and `CRYPTO_WITHDRAW_WEBHOOK` events with a throwaway key configured **temporarily** as the verification key in the dev environment, sends them only to the local handler, and checks: 2xx + exact acknowledgement, duplicates still acknowledged, tampered or missing signatures not acknowledged, response time well under 60 s. It never contacts VelaFi. Keep any key files out of git and restore the real `publicKey` afterwards.
+1. Run the local self-test in `references/endpoint-self-test.md` against the developer's running handler. It signs sample `FUNDING_WEBHOOK` (DEPOSIT), `ORDER_WEBHOOK` and `CRYPTO_WITHDRAW_WEBHOOK` events with a throwaway key configured **temporarily** as the verification key in the dev environment, sends them only to the local handler, and checks: 200 + exact acknowledgement, duplicates still acknowledged, tampered or missing signatures not acknowledged, response time well under 60 s. It never contacts VelaFi. Keep any key files out of git and restore the real `publicKey` afterwards.
 2. Unit-test the verifier with a known key pair and a body containing non-ASCII characters.
 3. In the sandbox, exercise flows by polling, since no webhooks fire. Deposit simulators: https://docs.velafi.com/docs/sandbox#sandbox-testing-tools.
 4. In production, after the developer approves, register the webhooks and run a low-value transaction end to end.

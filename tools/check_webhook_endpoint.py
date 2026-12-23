@@ -4,7 +4,7 @@
 Signs sample VelaFi webhook payloads with a throwaway RSA-2048 key and POSTs
 them to the developer's local endpoint, then checks:
 
-  (a) HTTP 2xx and a body that is exactly {"callbackStatus":"SUCCESS"}
+  (a) HTTP 200 and a body that is exactly {"callbackStatus":"SUCCESS"}
   (b) re-sending the same event returns SUCCESS again (idempotent)
   (c) a tampered or missing signature does NOT return SUCCESS
   (d) the response time is well under VelaFi's 60-second timeout
@@ -233,8 +233,8 @@ def diagnose_ack(status, raw):
     """Return (ok, reason)."""
     if status is None:
         return False, "no HTTP response"
-    if not (200 <= status < 300):
-        return False, "HTTP %d is not 2xx; VelaFi counts any non-2xx as a failed attempt" % status
+    if status != 200:
+        return False, "HTTP %d is not 200; VelaFi counts any other status, including 201 and 204, as a failed attempt" % status
     if not raw:
         return False, "empty body; VelaFi needs the JSON body {\"callbackStatus\":\"SUCCESS\"}"
     if raw.startswith(b"\xef\xbb\xbf"):
@@ -369,7 +369,7 @@ def build_parser():
             "Base64 X.509 public key for you to configure TEMPORARILY as the webhook "
             "verification key in your dev environment, then POSTs signed sample "
             "FUNDING_WEBHOOK (DEPOSIT), ORDER_WEBHOOK and CRYPTO_WITHDRAW_WEBHOOK payloads "
-            "with a hex RSA-SHA256 'signature' header. Checks: 2xx + exactly "
+            "with a hex RSA-SHA256 'signature' header. Checks: HTTP 200 + exactly "
             "{\"callbackStatus\":\"SUCCESS\"}; duplicates acknowledged; tampered/missing "
             "signatures NOT acknowledged; response time well under 60 s. Never contacts VelaFi."
         ),

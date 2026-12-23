@@ -83,5 +83,12 @@ Rules:
 | `-5200` | Quote expired or invalid |
 | `-5026` | Too many orders under review; wait |
 | `-1173` | Crypto address not valid for the network |
+| `-5110` | Withdrawal address not in the merchant's Address Book; save it in the dashboard first |
+| `-5111` | Whitelist API disabled for this account; use the Address Book in the dashboard |
+| `-3124` | Withdrawals are blocked for the account; contact VelaFi |
+| `-7009` | The payout account is the same as the merchant's own deposit account |
+| `-5068` | Creating ARS virtual accounts needs Reliance access on the account |
+
+If several calls fail at once, check https://status.velafi.com for a current incident.
 
 For failed orders, read `failCode` and `failReason` from `GET /v2/order/detail`. `failReason` can be empty or the provider's raw text: log it and act on the order status.

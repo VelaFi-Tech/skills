@@ -17,7 +17,7 @@ The merchant must have passed KYC/KYB first (`status` `2` in List Merchants), ot
 | MXN | `CLABE - TESORED` | SPEI (Tesored) | `72` |
 | ARS | `CVU - Momentum` | CBU/CVU | `63` (sandbox `18`) |
 | ARS | `QR Argentina` | 3.0 Transfer (QR) | `137` |
-| COP | `COP Account` | PSE / ACH / Bre-B | `68`, `69` and others |
+| COP | `COP Account` | ACH / Bre-B | `68`, `69` |
 | BRL | `BANCO GENIAL` | Pix (Genial) | `90` |
 | BRL | `Pix - Woovi` | Pix (Avenia) | `92` |
 | PEN | `PEN Account` | Bank Transfer | `95` |

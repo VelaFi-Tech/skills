@@ -118,6 +118,7 @@ Counted per account and per endpoint, in a one-minute window. Over the limit ret
 | `POST /v2/order/fiat_to_crypto`, `/crypto_to_fiat`, `/fiat_to_fiat` | 500 each |
 | `GET /v2/merchant/check/alias`, `GET /v2/merchant/check/cvu` | 100 each |
 | Sandbox deposit simulators | 20 |
+| All other endpoints | 500 each |
 
 Any endpoint can return `30012` under too many concurrent requests. Docs: https://docs.velafi.com/api-reference/overview#rate-limits
 

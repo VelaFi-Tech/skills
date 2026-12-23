@@ -28,7 +28,7 @@ Not sent for: withdrawals to VelaFi wallet addresses (booked as internal transfe
 ## Handler requirements
 
 - Verify the `signature` header (RSA-SHA256, hex, over the raw body, webhook `publicKey`) before trusting the body.
-- Return HTTP 2xx with exactly `{"callbackStatus":"SUCCESS"}`. Anything else counts as a failure and is retried.
+- Return HTTP 200 with exactly `{"callbackStatus":"SUCCESS"}`. Anything else, including `201` or `204`, counts as a failure and is retried.
 - Deduplicate on `withdrawId` + `status`.
 - 3 delivery attempts, then the event is dropped with no redelivery. Reconcile pending withdrawals against `GET /v2/assets/withdrawalOrders`, matching on `clientId` (or `withdrawId` = `orderId` for mass payout items).
 - To change the URL, **update** the existing webhook (`PUT /v2/webhook/{webhookId}`, see https://docs.velafi.com/api-reference/webhooks/update-a-webhook.md). Pending deliveries go only to the webhook they were queued for: creating a new webhook after deleting or disabling the old one loses them. Re-enabling the same disabled webhook delivers its pending events.
@@ -41,5 +41,5 @@ Not sent for: withdrawals to VelaFi wallet addresses (booked as internal transfe
    - no matching record exists (for example a dashboard withdrawal by a team member, or a compromised key);
    - `address` is not one you expect;
    - `amount` is unusual for that merchant.
-4. The event arrives after the withdrawal completes or fails, so it cannot stop one. Limit where funds can go by keeping the withdrawal whitelist short and reviewing `GET /v2/user/whitelistAddress` regularly.
+4. The event arrives after the withdrawal completes or fails, so it cannot stop one. Limit where funds can go by keeping the Address Book in the dashboard short and reviewing it regularly.
 5. If you see suspicious activity, delete the API key on the API Management page, create a new one, and contact VelaFi support.

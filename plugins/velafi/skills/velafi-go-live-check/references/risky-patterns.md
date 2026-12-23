@@ -44,8 +44,9 @@ First find the handler: `velafi_grep 'callbackStatus|_WEBHOOK|/webhooks?/' .`. I
 - `(send|json|write|return|body)\s*\(?\s*["'](SUCCESS|success|OK|ok)["']` — Plain-text acknowledgement
 - `received["']?\s*:\s*true|["']status["']\s*:\s*["']ok["']` — Generic JSON ack
 - `sendStatus\(\s*20[04]\s*\)|status\(\s*204\s*\)|HttpStatus\.NO_CONTENT|ResponseEntity\.ok\(\)\.build\(\)|status_code\s*=\s*204|Response\(status_code=200\)` — Empty body
+- `(status|sendStatus|status_code)\s*[(=]\s*20[1-9]|HttpStatus\.(CREATED|ACCEPTED|NO_CONTENT)|ResponseEntity\.(created|accepted|noContent)` in the webhook handler — Only HTTP `200` is accepted; other 2xx codes are retried
 
-Also check in context: every verified path (including duplicates) returns `{"callbackStatus":"SUCCESS"}` with 2xx and `Content-Type: application/json`; no slow work (external calls, heavy DB transactions) happens before the response; exceptions do not fall through to a framework error page that returns 2xx with HTML.
+Also check in context: every verified path (including duplicates) returns `{"callbackStatus":"SUCCESS"}` with HTTP `200` and `Content-Type: application/json`; no slow work (external calls, heavy DB transactions) happens before the response; exceptions do not fall through to a framework error page that returns `200` with HTML. Check the framework's default status too: NestJS, for example, answers POST with `201` unless the handler sets `@HttpCode(200)`.
 
 ## 4. Signature verification (FAIL)
 
@@ -86,6 +87,8 @@ FAIL when a create call is wrapped in a generic retry (or retried on timeout/5xx
 - A `60` order treated as permanently final, with no handling of a later `72`: WARN for on-ramp, FAIL for off-ramp payouts.
 - Ramp and global payment status codes mixed (`71`/`72` mean different things): FAIL.
 - Global payment polling that ignores `90` (risk review rejected): FAIL.
+- Global payment `60` treated as permanently final, with no handling of a later `75` / `74`: WARN.
+- Refunds booked at the full order amount instead of `refundAmount`, or detected with `hasRefund`: WARN.
 - Crypto withdrawals: `7` / `FAILED` / `REFUNDED` and `9` / `CANCELLED` handled as final: required.
 
 ## 8. IP whitelist and auth alerts (WARN)

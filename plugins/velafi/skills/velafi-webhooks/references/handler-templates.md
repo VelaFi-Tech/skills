@@ -6,7 +6,7 @@ Minimal receivers derived from the verification code in https://docs.velafi.com/
 2. Verify the hex `signature` header: RSA-SHA256 (`SHA256withRSA`, PKCS#1 v1.5) over the raw bytes, with the webhook `publicKey` (Base64 X.509 SubjectPublicKeyInfo).
 3. Bad or missing signature: `{"callbackStatus":"FAIL"}`, nothing stored.
 4. Store the event (unique on event type + record id + status). A duplicate is fine.
-5. Return HTTP `200`, `Content-Type: application/json`, body exactly `{"callbackStatus":"SUCCESS"}`. If storage failed, return a non-2xx so VelaFi retries.
+5. Return HTTP `200`, `Content-Type: application/json`, body exactly `{"callbackStatus":"SUCCESS"}`. If storage failed, return HTTP `500` so VelaFi retries.
 6. Process stored events in a background worker that reads the current record state from the API.
 
 The public key comes from configuration per environment (for example `VELAFI_WEBHOOK_PUBLIC_KEY`), never from source. If you register several event types, each webhook has its own `publicKey`: either give each event type its own path and key, or try the keys configured for your webhooks.

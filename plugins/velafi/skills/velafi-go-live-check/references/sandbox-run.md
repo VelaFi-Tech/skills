@@ -38,7 +38,7 @@ For each launching flow:
 | Pay out funded with stablecoins | Orders can reach `60`, and some fail on purpose; both outcomes test your code. |
 | Onboard your customers | Use the pre-configured test merchants. Do not expect a new merchant, especially a business, to be approved in the sandbox, and channel activation may not reach `status: 2`. Write the status handling against the documented codes. |
 | Global payments | The order may not reach a final status in the sandbox, especially USD or EUR routes. |
-| Crypto withdrawals | Withdrawals may not complete in the sandbox. Check request validation, the whitelist rejection and the duplicate `clientId` rejection. |
+| Crypto withdrawals | Withdrawals may not complete in the sandbox. Check request validation, the handling of `-5110` (address not in the Address Book; if the sandbox does not return it, use a mocked response) and the duplicate `clientId` rejection. |
 
 Wait up to 15 minutes for a record to become final. Sandbox behaviour can change; when the table and the sandbox disagree, the sandbox result is the evidence.
 
@@ -51,4 +51,4 @@ Add one card per flow to the report's Sandbox run section (`report-template.md`)
 - **NOT PROVABLE IN SANDBOX**: the sandbox could not take the flow to a final state for reasons outside the developer's code (see the table). This is not a FAIL. The flow trace stays the evidence for that flow.
 - **not run**: the developer chose to skip it, or it could not run safely.
 
-A sandbox run never proves VelaFi's side of the integration (production whitelist, production webhooks, limits, channel setup). Say so in the report.
+A sandbox run never proves VelaFi's side of the integration (production IP whitelist and Address Book, production webhooks, limits, channel setup). Say so in the report.
